@@ -38,6 +38,7 @@ from aiogram.types import (
     WebAppInfo,
 )
 from aiogram.filters import Command
+from aiogram.exceptions import TelegramNetworkError
 from aiogram.client.default import DefaultBotProperties
 from PIL import Image, ImageDraw, ImageFont
 
@@ -1464,6 +1465,39 @@ def get_ui_banner_path(kind: str) -> str:
     return ensure_banner_asset_compact(kind, title, subtitle, accent, icon)
 
 
+PANEL_PHOTO_MAX_BYTES = 600 * 1024
+PANEL_PHOTO_MAX_SIDE = 1280
+PANEL_PHOTO_JPEG_QUALITY = 86
+
+
+def prepare_panel_photo(image_path: str) -> str:
+    """Return a send-ready path: huge posters get a cached smaller JPEG copy."""
+    try:
+        source_size = os.path.getsize(image_path)
+    except Exception:
+        return image_path
+    if source_size <= PANEL_PHOTO_MAX_BYTES:
+        return image_path
+    try:
+        base, _ext = os.path.splitext(image_path)
+        out_path = base + ".send.jpg"
+        if os.path.exists(out_path) and os.path.getmtime(out_path) >= os.path.getmtime(image_path):
+            if os.path.getsize(out_path) < source_size:
+                return out_path
+        with Image.open(image_path) as im:
+            im = im.convert("RGB")
+            width, height = im.size
+            scale = min(1.0, PANEL_PHOTO_MAX_SIDE / float(max(width, height) or 1))
+            if scale < 1.0:
+                im = im.resize((max(1, int(width * scale)), max(1, int(height * scale))), Image.LANCZOS)
+            im.save(out_path, "JPEG", quality=PANEL_PHOTO_JPEG_QUALITY, optimize=True)
+        if os.path.exists(out_path) and os.path.getsize(out_path) < source_size:
+            return out_path
+    except Exception:
+        pass
+    return image_path
+
+
 async def send_panel_photo(
     chat_id: int,
     image_kind: str,
@@ -1473,16 +1507,37 @@ async def send_panel_photo(
 ):
     if image_path is None:
         image_path = get_ui_banner_path(image_kind)
-    if len(caption or "") > 1024:
-        await bot.send_photo(chat_id, FSInputFile(image_path), caption="📌", reply_markup=None)
-        await bot.send_message(chat_id, caption, reply_markup=reply_markup)
-        return None
-    return await bot.send_photo(
-        chat_id,
-        FSInputFile(image_path),
-        caption=caption,
-        reply_markup=reply_markup,
-    )
+    send_path = prepare_panel_photo(image_path)
+    caption_text = caption or ""
+    long_caption = len(caption_text) > 1024
+
+    async def _deliver():
+        if long_caption:
+            await bot.send_photo(
+                chat_id,
+                FSInputFile(send_path),
+                caption="📌",
+                reply_markup=None,
+                request_timeout=90,
+            )
+            return await bot.send_message(chat_id, caption_text, reply_markup=reply_markup, request_timeout=90)
+        return await bot.send_photo(
+            chat_id,
+            FSInputFile(send_path),
+            caption=caption_text,
+            reply_markup=reply_markup,
+            request_timeout=90,
+        )
+
+    try:
+        return await _deliver()
+    except TelegramNetworkError:
+        # Slow uplink: retry once, then fall back to a plain text panel.
+        await asyncio.sleep(1.0)
+        try:
+            return await _deliver()
+        except TelegramNetworkError:
+            return await bot.send_message(chat_id, caption_text, reply_markup=reply_markup, request_timeout=90)
 
 
 async def send_auth_card(target, kind: str, caption: str, reply_markup=None):

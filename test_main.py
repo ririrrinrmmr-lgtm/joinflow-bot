@@ -1254,6 +1254,20 @@ class WebWheelStatsBroadcastTests(unittest.IsolatedAsyncioTestCase):
         main.WEB_PUBLIC_URL = ""
         main.WEB_ENABLED = True
 
+    async def test_prepare_panel_photo_compresses_large_poster(self):
+        src = os.path.join(self.temp_dir, "big_poster.png")
+        img = Image.frombytes("RGB", (1500, 1100), os.urandom(1500 * 1100 * 3))
+        img.save(src, "PNG")
+        self.assertGreater(os.path.getsize(src), 600 * 1024)
+        out = main.prepare_panel_photo(src)
+        self.assertTrue(out.endswith(".send.jpg"))
+        self.assertTrue(os.path.exists(out))
+        self.assertLess(os.path.getsize(out), os.path.getsize(src))
+        self.assertEqual(main.prepare_panel_photo(src), out)
+        small = os.path.join(self.temp_dir, "small.png")
+        Image.new("RGB", (32, 32), (1, 2, 3)).save(small, "PNG")
+        self.assertEqual(main.prepare_panel_photo(small), small)
+
     def tearDown(self):
         main.DB_PATH = self.original_db_path
         main.ASSETS_DIR = self.original_assets
