@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+.git
+.venv-win
+.venv
+venv
+__pycache__
+*.pyc
+accounts
+backups
+logs
+tools
+bin
+data
+tmp_*
+test_main.py

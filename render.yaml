@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: joinflow-bot
+    runtime: python
+    plan: free
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: python main.py
+    healthCheckPath: /health
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: CRYPTO_PAY_TOKEN
+        sync: false
+      - key: WEB_ENABLED
+        value: "1"
+      - key: WEB_TUNNEL_AUTOSTART
+        value: "0"

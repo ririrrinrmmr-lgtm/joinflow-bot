@@ -1,0 +1,3 @@
+# Optional tdata import support. Use Python 3.11 on Windows.
+opentele==1.15.1
+PyQt5==5.15.11
