@@ -67,3 +67,26 @@ https://dashboard.render.com/blueprint/new?repo=https://github.com/ririrrinrmmr-
 - В Telegram у бота внизу чата синяя кнопка **«🎡 Колесо»** → открывает Mini App внутри Telegram.
 - API без Telegram `initData` и без персонального токена отвечает `401`.
 - `GET https://api.telegram.org/bot<BOT_TOKEN>/getChatMenuButton` → `type: web_app`, нужный URL.
+
+## Автозапуск бота на ПК (Планировщик задач Windows)
+
+Зарегистрированы две задачи (без прав администратора, от текущего пользователя):
+
+- **`JoinFlowBot`** — запуск через 20 секунд после входа пользователя в Windows (то есть после перезагрузки/входа).
+  Окно не появляется: `wscript.exe` → `run_bot_hidden.vbs` → `run_bot_background.bat` → `.venv-win\Scripts\python.exe main.py`.
+- **`JoinFlowBotWatchdog`** — каждые 5 минут проверяет, слушается ли порт `8090` и в состоянии ли `Running` задача `JoinFlowBot`.
+  Если бот упал или был закрыт, задача запускается заново (в течение ≤5 минут). Повторение бессрочное.
+
+Полезные команды (PowerShell):
+
+```powershell
+Get-ScheduledTask -TaskName "JoinFlowBot","JoinFlowBotWatchdog" | Format-Table TaskName,State
+Get-ScheduledTaskInfo -TaskName "JoinFlowBot"
+Start-ScheduledTask -TaskName "JoinFlowBot"
+Stop-ScheduledTask -TaskName "JoinFlowBot"
+```
+
+Переустановить задачи: выполнить `install_startup_task.ps1` (PowerShell, без админа).
+Логи: `logs/bot_web_stdout.log` и `logs/bot_web_stderr.log`; при размере больше 10 МБ старые файлы
+переносятся в `logs/bot_web_*.old.log`. Задача запускается после входа пользователя в Windows
+(запуск до экрана входа требует прав администратора).

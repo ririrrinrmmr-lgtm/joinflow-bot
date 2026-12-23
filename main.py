@@ -3194,22 +3194,17 @@ async def account_health_text(uid: int) -> str:
 
 def main_kb(uid: int):
     kb = [
-        [KeyboardButton(text=tr(uid, "reply_menu")), KeyboardButton(text=tr(uid, "reply_broadcast"))],
-        [KeyboardButton(text=tr(uid, "reply_stats")), KeyboardButton(text=tr(uid, "reply_support"))],
-        [KeyboardButton(text=tr(uid, "reply_language"))],
+        [KeyboardButton(text=tr(uid, "reply_menu")), KeyboardButton(text=tr(uid, "reply_wheel"))],
+        [KeyboardButton(text=tr(uid, "reply_stats")), KeyboardButton(text=tr(uid, "reply_broadcast"))],
+        [KeyboardButton(text=tr(uid, "reply_support")), KeyboardButton(text=tr(uid, "reply_language"))],
     ]
-    return ReplyKeyboardMarkup(keyboard=kb, resize_keyboard=True)
+    return ReplyKeyboardMarkup(keyboard=kb, resize_keyboard=True, is_persistent=True)
 
 
 def quick_menu_kb(uid: int):
-    rows = [
-        [
-            InlineKeyboardButton(text=daily_bonus_button_text(uid), callback_data="ui:bonus"),
-            InlineKeyboardButton(text=tr(uid, "profile_btn"), callback_data="ui:profile"),
-        ],
-        [InlineKeyboardButton(text=wheel_button_label(uid), callback_data="ui:wheel")],
-    ]
+    rows = []
     if WEB_ENABLED:
+        # Hero action: opens the Mini App inside Telegram (blue web_app button).
         rows.append(
             [
                 web_launch_button(
@@ -3227,14 +3222,24 @@ def quick_menu_kb(uid: int):
         )
     rows.extend(
         [
-            [InlineKeyboardButton(text=tr(uid, "section_billing_btn"), callback_data="ui:section_billing")],
-            [InlineKeyboardButton(text=tr(uid, "section_accounts_btn"), callback_data="ui:section_accounts")],
-            [InlineKeyboardButton(text=tr(uid, "section_actions_btn"), callback_data="ui:section_actions")],
-            [InlineKeyboardButton(text=tr(uid, "section_tools_btn"), callback_data="ui:section_tools")],
+            [
+                InlineKeyboardButton(text=wheel_button_label(uid), callback_data="ui:wheel"),
+                InlineKeyboardButton(text=daily_bonus_button_text(uid), callback_data="ui:bonus"),
+            ],
+            [
+                InlineKeyboardButton(text=tr(uid, "profile_btn"), callback_data="ui:profile"),
+                InlineKeyboardButton(text=tr(uid, "section_billing_btn"), callback_data="ui:section_billing"),
+            ],
+            [
+                InlineKeyboardButton(text=tr(uid, "section_accounts_btn"), callback_data="ui:section_accounts"),
+                InlineKeyboardButton(text=tr(uid, "section_actions_btn"), callback_data="ui:section_actions"),
+            ],
         ]
     )
+    tools_row = [InlineKeyboardButton(text=tr(uid, "section_tools_btn"), callback_data="ui:section_tools")]
     if is_admin(uid):
-        rows.append([InlineKeyboardButton(text=tr(uid, "section_admin_btn"), callback_data="ui:section_admin")])
+        tools_row.append(InlineKeyboardButton(text=tr(uid, "section_admin_btn"), callback_data="ui:section_admin"))
+    rows.append(tools_row)
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -3283,11 +3288,12 @@ def section_actions_kb(uid: Optional[int] = None):
 
 def section_tools_kb(uid: Optional[int] = None):
     rows = [
-        [InlineKeyboardButton(text=tr(uid, "broadcast_chats"), callback_data="ui:broadcast_panel")],
-        [InlineKeyboardButton(text=tr(uid, "reply_stats"), callback_data="ui:stats_panel"),
+        [InlineKeyboardButton(text=tr(uid, "broadcast_chats"), callback_data="ui:broadcast_panel"),
          InlineKeyboardButton(text=tr(uid, "support"), callback_data="ui:support_panel")],
-        [InlineKeyboardButton(text="📈 Новая подробная статистика", callback_data="ui:stats_full"),
-         InlineKeyboardButton(text="🌐 Веб-версия", callback_data="ui:web_panel")],
+        [InlineKeyboardButton(text=tr(uid, "reply_stats"), callback_data="ui:stats_panel"),
+         InlineKeyboardButton(text="📈 Подробная статистика", callback_data="ui:stats_full")],
+        [InlineKeyboardButton(text="🌐 Веб-версия", callback_data="ui:web_panel"),
+         InlineKeyboardButton(text=tr(uid, "language_btn"), callback_data="ui:language")],
     ]
     if uid is not None and WEB_ENABLED:
         rows.append(
@@ -3305,12 +3311,7 @@ def section_tools_kb(uid: Optional[int] = None):
                 )
             ]
         )
-    rows.extend(
-        [
-            [InlineKeyboardButton(text=tr(uid, "language_btn"), callback_data="ui:language")],
-            [InlineKeyboardButton(text=tr(uid, "back"), callback_data="ui:home")],
-        ]
-    )
+    rows.append([InlineKeyboardButton(text=tr(uid, "back"), callback_data="ui:home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -3319,10 +3320,10 @@ def section_admin_kb(uid: Optional[int] = None):
         inline_keyboard=[
             [InlineKeyboardButton(text=tr(uid, "grant_sub_btn"), callback_data="ui:grant_sub"),
              InlineKeyboardButton(text=tr(uid, "revoke_sub_btn"), callback_data="ui:revoke_sub")],
-            [InlineKeyboardButton(text=tr(uid, "user_broadcast_btn"), callback_data="ui:user_broadcast")],
-            [InlineKeyboardButton(text="💰 Цены и тарифы", callback_data="ui:admin_prices")],
-            [InlineKeyboardButton(text="📈 Сводка по боту", callback_data="ui:admin_overview")],
-            [InlineKeyboardButton(text=tr(uid, "admin_panel_btn"), callback_data="ui:admin")],
+            [InlineKeyboardButton(text=tr(uid, "user_broadcast_btn"), callback_data="ui:user_broadcast"),
+             InlineKeyboardButton(text=tr(uid, "admin_panel_btn"), callback_data="ui:admin")],
+            [InlineKeyboardButton(text="💰 Цены и тарифы", callback_data="ui:admin_prices"),
+             InlineKeyboardButton(text="📈 Сводка по боту", callback_data="ui:admin_overview")],
             [InlineKeyboardButton(text=tr(uid, "back"), callback_data="ui:home")],
         ]
     )
@@ -3335,6 +3336,7 @@ def section_caption(title: str, subtitle: str) -> str:
 I18N = {
     "ru": {
         "reply_menu": "📂 Меню",
+        "reply_wheel": "🎡 Колесо",
         "reply_broadcast": "📣 Рассылка",
         "reply_stats": "📊 Статистика",
         "reply_support": "🆘 Поддержка",
@@ -3349,7 +3351,7 @@ I18N = {
         "section_accounts_btn": "➕ Аккаунты",
         "section_actions_btn": "🚀 Запуск и чаты",
         "section_tools_btn": "🛠 Сервис",
-        "section_admin_btn": "🛠 Админ-раздел",
+        "section_admin_btn": "👑 Админ-раздел",
         "buy_sub": "💳 Купить подписку",
         "my_sub": "👤 Моя подписка",
         "trial": "🎁 Пробный доступ",
@@ -3402,6 +3404,7 @@ I18N = {
     },
     "en": {
         "reply_menu": "📂 Menu",
+        "reply_wheel": "🎡 Wheel",
         "reply_broadcast": "📣 Broadcast",
         "reply_stats": "📊 Statistics",
         "reply_support": "🆘 Support",
@@ -3416,7 +3419,7 @@ I18N = {
         "section_accounts_btn": "➕ Accounts",
         "section_actions_btn": "🚀 Launch & chats",
         "section_tools_btn": "🛠 Tools",
-        "section_admin_btn": "🛠 Admin",
+        "section_admin_btn": "👑 Admin",
         "buy_sub": "💳 Buy subscription",
         "my_sub": "👤 My subscription",
         "trial": "🎁 Trial access",
@@ -4638,9 +4641,8 @@ def build_profile_text(uid: int) -> str:
 
 def profile_kb(uid: int):
     rows = [
-        [InlineKeyboardButton(text=daily_bonus_button_text(uid), callback_data="ui:bonus"),
-         InlineKeyboardButton(text="💎 Подписка", callback_data="ui:my_sub")],
-        [InlineKeyboardButton(text=wheel_button_label(uid), callback_data="ui:wheel")],
+        [InlineKeyboardButton(text=wheel_button_label(uid), callback_data="ui:wheel"),
+         InlineKeyboardButton(text=daily_bonus_button_text(uid), callback_data="ui:bonus")],
     ]
     if WEB_ENABLED:
         rows.append(
@@ -4658,9 +4660,12 @@ def profile_kb(uid: int):
                 )
             ]
         )
-    rows.append(
-        [InlineKeyboardButton(text="🎁 Рефералка", callback_data="ui:referral"),
-         InlineKeyboardButton(text="⬅️ В меню", callback_data="ui:home")]
+    rows.extend(
+        [
+            [InlineKeyboardButton(text="💎 Подписка", callback_data="ui:my_sub"),
+             InlineKeyboardButton(text="🎁 Рефералка", callback_data="ui:referral")],
+            [InlineKeyboardButton(text="⬅️ В меню", callback_data="ui:home")],
+        ]
     )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -6078,7 +6083,7 @@ def build_detailed_stats_text(uid: int) -> str:
     profile = s["profile"]
     sub_status = subscription_status_text(uid)
     lines = [
-        "📈 <b>Новая подробная статистика</b>",
+        "📈 <b>Подробная статистика</b>",
         f"<i>Обновлено: {fmt_ts(s['generated_ts'])}</i>",
         "",
         "💎 <b>Подписка</b>",
@@ -6192,7 +6197,7 @@ async def send_stats_panel(uid: int, chat_id: int):
                     )
                 ]
             )
-        rows.append([InlineKeyboardButton(text="📈 Новая подробная статистика", callback_data="ui:stats_full")])
+        rows.append([InlineKeyboardButton(text="📈 Подробная статистика", callback_data="ui:stats_full")])
         rows.append([InlineKeyboardButton(text="⬅️ В меню", callback_data="ui:home")])
         await send_panel_photo(
             chat_id,
@@ -7665,6 +7670,11 @@ async def menu(msg: Message):
     await send_panel_photo(msg.chat.id, "menu", localized_menu_caption(msg.from_user.id), reply_markup=quick_menu_kb(msg.from_user.id))
 
 
+@dp.message(F.text.in_({"🎡 Колесо", "🎡 Wheel"}))
+async def menu_wheel(msg: Message):
+    await send_wheel_panel(msg.chat.id, msg.from_user.id)
+
+
 @dp.message(F.text.in_({"📊 Статистика", "📊 Statistics"}))
 async def menu_stats(msg: Message):
     uid = msg.from_user.id
@@ -7887,7 +7897,7 @@ async def callbacks(cb: CallbackQuery):
                 "Кнопки ниже открывают твою личную ссылку. Не передавай её другим — она даёт доступ к твоим данным.",
                 "",
                 f"ℹ️ Сейчас ссылка ведёт на <code>http://127.0.0.1:{WEB_PORT}</code> — она открывается на этом компьютере. "
-                "Для телефона нужен публичный HTTPS-адрес: включи <code>WEB_TUNNEL_AUTOSTART=1</code> (бесплатный Cloudflare Tunnel) "
+                "Для телефона нужен публичный HTTPS-адрес: включи <code>WEB_TUNNEL_AUTOSTART=1</code> (бесплатный туннель Tunnelmole) "
                 "или укажи <code>WEB_PUBLIC_URL</code>.",
             ]
         await send_panel_photo(
@@ -10051,11 +10061,12 @@ body{
 }
 .tabs{
   max-width:1180px; margin:12px auto 0; padding:0 20px;
-  display:flex; gap:10px; flex-wrap:wrap;
+  display:flex; gap:10px; flex-wrap:wrap; justify-content:center;
 }
 .tab{
   appearance:none; border:1px solid var(--line); background:rgba(15,23,42,.65); color:#c7d2ec;
   font:600 15px/1 "Segoe UI",system-ui,sans-serif; padding:13px 20px; border-radius:14px; cursor:pointer;
+  min-width:190px; text-align:center;
   transition:transform .15s ease, background .2s ease, border-color .2s ease, color .2s ease;
 }
 .tab:hover{transform:translateY(-1px); border-color:rgba(148,163,184,.5)}
@@ -10254,7 +10265,7 @@ main{max-width:1180px; margin:0 auto; padding:18px 20px 40px}
   .topbar{padding:14px 14px 6px}
   .brand small{display:none}
   .tabs{padding:0 14px}
-  .tab{flex:1; padding:12px 10px; font-size:14px}
+  .tab{flex:1; min-width:0; padding:12px 10px; font-size:14px}
   main{padding:14px 12px 30px}
   .spin-btn{width:100%; font-size:17px; padding:16px 18px}
   .chart{gap:3px}

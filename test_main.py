@@ -1421,7 +1421,7 @@ class WebWheelStatsBroadcastTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(summary["series"][-1]["fails"], 1)
 
         text = main.build_detailed_stats_text(uid)
-        self.assertIn("Новая подробная статистика", text)
+        self.assertIn("Подробная статистика", text)
         self.assertIn("Вступления в чаты", text)
         self.assertIn("75.0%", text)
         self.assertIn("+4 часа", text)
@@ -1832,6 +1832,88 @@ class WebWheelStatsBroadcastTests(unittest.IsolatedAsyncioTestCase):
         finally:
             main.WEB_PUBLIC_URL = original_url
             main.WEB_PUBLIC_READY = original_ready
+
+
+class MenuLayoutTests(unittest.TestCase):
+    def setUp(self):
+        self.original_db_path = main.DB_PATH
+        self.original_admin_ids = set(main.ADMIN_IDS)
+        self.original_web_enabled = main.WEB_ENABLED
+        self.original_public_url = main.WEB_PUBLIC_URL
+        self.original_public_ready = main.WEB_PUBLIC_READY
+        self.temp_dir = tempfile.mkdtemp(prefix="joinflow-menu-tests-")
+        main.DB_PATH = os.path.join(self.temp_dir, "test.db")
+        main.init_db()
+        main.WEB_ENABLED = True
+        main.WEB_PUBLIC_URL = "https://joinflow.example.com"
+        main.WEB_PUBLIC_READY = True
+
+    def tearDown(self):
+        main.DB_PATH = self.original_db_path
+        main.WEB_ENABLED = self.original_web_enabled
+        main.WEB_PUBLIC_URL = self.original_public_url
+        main.WEB_PUBLIC_READY = self.original_public_ready
+        main.ADMIN_IDS.clear()
+        main.ADMIN_IDS.update(self.original_admin_ids)
+        shutil.rmtree(self.temp_dir, ignore_errors=True)
+
+    def test_reply_keyboard_is_persistent_2x3_grid_with_wheel(self):
+        kb = main.main_kb(99001)
+        rows = [[button.text for button in row] for row in kb.keyboard]
+        self.assertEqual(len(rows), 3)
+        self.assertTrue(all(len(row) == 2 for row in rows))
+        self.assertTrue(kb.is_persistent)
+        self.assertEqual(rows[0], ["📂 Меню", "🎡 Колесо"])
+        self.assertIn("🎡 Колесо", [text for row in rows for text in row])
+
+    def test_quick_menu_uses_compact_two_column_grid(self):
+        uid = 99002
+        rows = main.quick_menu_kb(uid).inline_keyboard
+        self.assertEqual(len(rows[0]), 1)
+        self.assertIsNotNone(rows[0][0].web_app)
+        # regular user: pairs + single service row
+        self.assertTrue(all(len(row) == 2 for row in rows[1:-1]))
+        self.assertEqual([b.callback_data for b in rows[-1]], ["ui:section_tools"])
+        callbacks = [b.callback_data for row in rows for b in row if b.callback_data]
+        self.assertEqual(len(callbacks), len(set(callbacks)))
+        for cb in (
+            "ui:wheel",
+            "ui:bonus",
+            "ui:profile",
+            "ui:section_billing",
+            "ui:section_accounts",
+            "ui:section_actions",
+            "ui:section_tools",
+        ):
+            self.assertIn(cb, callbacks)
+
+        main.ADMIN_IDS.add(uid)
+        admin_rows = main.quick_menu_kb(uid).inline_keyboard
+        self.assertEqual(
+            [b.callback_data for b in admin_rows[-1]],
+            ["ui:section_tools", "ui:section_admin"],
+        )
+
+        main.WEB_ENABLED = False
+        rows_off = main.quick_menu_kb(uid).inline_keyboard
+        self.assertEqual(len(rows_off), 4)
+        self.assertTrue(all(len(row) == 2 for row in rows_off))
+        self.assertFalse(any(getattr(b, "web_app", None) for row in rows_off for b in row))
+
+    def test_section_keyboards_pair_actions_and_end_with_back(self):
+        builders = (
+            main.section_billing_kb,
+            main.section_accounts_kb,
+            main.section_actions_kb,
+            main.section_tools_kb,
+            main.section_admin_kb,
+            main.profile_kb,
+        )
+        for builder in builders:
+            rows = builder(99003).inline_keyboard
+            self.assertLessEqual(max(len(row) for row in rows), 2, builder.__name__)
+            self.assertEqual(rows[-1][-1].callback_data, "ui:home", builder.__name__)
+            self.assertLessEqual(len(rows), 5, builder.__name__)
 
 
 if __name__ == "__main__":
