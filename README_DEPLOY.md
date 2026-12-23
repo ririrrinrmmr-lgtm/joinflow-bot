@@ -8,6 +8,9 @@
 
 ## Вариант 1. Render.com — бесплатный web service (Blueprint)
 
+Быстрая ссылка (откроет мастер Blueprint для этого репозитория):
+https://dashboard.render.com/blueprint/new?repo=https://github.com/ririrrinrmmr-lgtm/joinflow-bot
+
 1. Открой https://dashboard.render.com и войди через GitHub (аккаунт `ririrrinrmmr-lgtm`).
 2. Нажми **New → Blueprint** (или **New → Web Service** и подключи репозиторий `joinflow-bot`).
 3. Render сам прочитает `render.yaml` и создаст сервис `joinflow-bot` (план **Free**).
