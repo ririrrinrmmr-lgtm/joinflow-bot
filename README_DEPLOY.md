@@ -1,6 +1,26 @@
 # JoinFlow — размещение на бесплатном облаке (Telegram Mini App + бот)
 
-Код уже залит в приватный репозиторий GitHub: `https://github.com/ririrrinrmmr-lgtm/joinflow-bot`.
+## Фактический деплой (Render, 23.12.2026)
+
+- Сервис: **joinflow-bot** (web service, runtime python, plan free, region frankfurt)
+- Публичный адрес: **https://joinflow-bot.onrender.com** (Mini App: `/app?tab=wheel`, health: `/health`)
+- Service ID: `srv-dcll83jtqb8s73e008r0`, workspace `tea-dcll5s29lscs73c5u5r0`
+- Переменные окружения Render: `BOT_TOKEN`, `CRYPTO_PAY_TOKEN`, `WEB_ENABLED=1`, `WEB_TUNNEL_AUTOSTART=0`
+  (`RENDER_EXTERNAL_URL` Render подставляет сам, `PORT` тоже)
+- Репозиторий `https://github.com/ririrrinrmmr-lgtm/joinflow-bot` сделан **публичным**: без GitHub-авторизации
+  Render не может клонировать приватный репозиторий по URL. Секретов в нём нет (`.env`, `data/bot.db`, `accounts/` не входят).
+- Render Free засыпает через 15 минут без входящего HTTP-трафика, поэтому добавлен GitHub Actions workflow
+  `.github/workflows/keepalive.yml` (cron каждые 5 минут, `curl https://joinflow-bot.onrender.com/health`).
+  Он будит сервис и не даёт ему заснуть (публичный репозиторий — Actions бесплатны).
+  Если GitHub отключит расписание из-за 60 дней без коммитов, его можно перезапустить вручную (workflow_dispatch).
+- Локальный бот остановлен, задачи планировщика `JoinFlowBot` и `JoinFlowBotWatchdog` **отключены** (Disabled), чтобы не было
+  `409 Conflict` за один и тот же `BOT_TOKEN`. Включить обратно: `Enable-ScheduledTask -TaskName JoinFlowBot,JoinFlowBotWatchdog`
+  (и перед этим остановить/приостановить сервис на Render).
+- Ограничения Render Free: эфемерный диск (база `data/bot.db` и папка `accounts/` не сохраняются между деплоями/перезапусками;
+  для постоянного диска нужен платный Render Disk), 750 часов инстанса в месяц, холодный старт ~1 минута после сна.
+  Рабочая база и Telethon-сессии с ПК в облако не переносились — облачный бот стартовал с чистой базой.
+
+Код залит в репозиторий GitHub: `https://github.com/ririrrinrmmr-lgtm/joinflow-bot`.
 Файлы в репозитории: `main.py`, `test_main.py`, `requirements.txt`, `render.yaml`, `Dockerfile`, `Procfile`,
 `.env.example`, `README_DEPLOY.md`.
 
@@ -85,6 +105,8 @@ Get-ScheduledTaskInfo -TaskName "JoinFlowBot"
 Start-ScheduledTask -TaskName "JoinFlowBot"
 Stop-ScheduledTask -TaskName "JoinFlowBot"
 ```
+
+> Полная остановка: останови `JoinFlowBotWatchdog`, затем `JoinFlowBot` и заверши процессы `python.exe`/`node.exe` бота — иначе watchdog запустит его снова в течение 5 минут.
 
 Переустановить задачи: выполнить `install_startup_task.ps1` (PowerShell, без админа).
 Логи: `logs/bot_web_stdout.log` и `logs/bot_web_stderr.log`; при размере больше 10 МБ старые файлы
